@@ -1,0 +1,8 @@
+node_modules/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+.env
+*.log
+.DS_Store
