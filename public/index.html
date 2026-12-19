@@ -42,6 +42,13 @@ input,select{font:inherit;padding:10px 12px;border:1px solid var(--line);border-
 .thumb{width:38px;height:48px;object-fit:cover;border-radius:var(--r);vertical-align:middle;margin-right:10px;background:var(--soft)}
 .subrow td{background:#fafaf8;padding:16px}.detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
 .stk0{color:var(--red);font-weight:600}.stklow{color:#9a6700;font-weight:600}
+.stars{color:#d48806;letter-spacing:1px}.stars .off{color:#d0d0ca}
+.star-pick{display:flex;gap:6px;align-items:center;margin:8px 0}.star-btn{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:6px 10px;cursor:pointer;font-size:16px;color:#b4b4ae}.star-btn.on,.star-btn:hover{border-color:#d48806;color:#d48806;background:#fffaf0}
+textarea{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);background:#fff;width:100%;min-height:80px;resize:vertical}
+.rev-sec{border-top:1px solid var(--line);margin-top:44px;padding-top:28px}.rev-grid{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:36px;margin-top:18px}@media(max-width:800px){.rev-grid{grid-template-columns:1fr;gap:24px}}
+.rev-card{border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:12px}.rev-card .h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.card-foot{display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px}.wish-btn{background:none;border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:12px;cursor:pointer}.wish-btn:hover{border-color:var(--ink)}.wish-btn.on{border-color:var(--red);color:var(--red);background:#fff5f4}
+.btn.outline{background:#fff;color:var(--ink);border:1px solid var(--ink)}.btn.outline:hover{background:var(--soft)}
 table{border-collapse:collapse;width:100%}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;font-weight:400}th{color:var(--mut)}td input{width:62px;padding:6px}
 .ord{border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:14px}.ord .h{display:flex;justify-content:space-between;margin-bottom:6px}
 footer{border-top:1px solid var(--line);padding:26px 32px;color:var(--mut);font-size:13px;text-align:center}
@@ -53,22 +60,22 @@ footer{border-top:1px solid var(--line);padding:26px 32px;color:var(--mut);font-
 <footer>ThreadLine · Shirts, t-shirts, jeans, dresses and kurtas in XS to XXL · <a href="#/admin-login">Admin Portal</a></footer><div id="toast"></div>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let ME=null,M={},PM={},F={gender:'',category:'',size:'',colour:'',max:5000,q:''};
+let ME=null,M={},PM={},WISH=new Set(),F={gender:'',category:'',size:'',colour:'',max:5000,q:''};
 const inr=n=>'₹'+Number(n).toLocaleString('en-IN');
 function toast(m,bad){const t=$('#toast');t.textContent=m;t.className='on'+(bad?' bad':'');clearTimeout(toast.t);toast.t=setTimeout(()=>t.className='',2800)}
 async function api(p,o={}){const t=localStorage.t,r=await fetch('/api'+p,{method:o.method||'GET',headers:{'Content-Type':'application/json',...(t&&{Authorization:'Bearer '+t})},body:o.body&&JSON.stringify(o.body)});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Something went wrong');return d}
 const img=(p,c)=>p.image.startsWith('/img?')?`/img?c=${c||p.colours[0]}&t=${encodeURIComponent(p.name)}`:p.image;
 const hex=c=>M.colours[c]||'#8d9096',ink=c=>['White','Beige','Yellow','Pink'].includes(c)?'#111':'#fff';
-async function nav(){let n=0;if(ME&&!ME.is_admin)try{n=(await api('/cart')).reduce((a,i)=>a+i.qty,0)}catch{}
-  $('#nav').innerHTML=`<a href="#/">Shop</a>`+(ME?(ME.is_admin?`<a href="#/admin">Admin Dashboard</a><span class="badge">Admin</span><button onclick="logout()">Log out</button>`:`<a href="#/orders">Orders</a><a href="#/cart">Cart<span class="pill">${n}</span></a><button onclick="logout()">Log out</button>`):`<a href="#/login">Log in</a><a href="#/admin-login">Admin</a>`)}
-async function logout(){try{await api('/logout',{method:'POST'})}catch{}localStorage.removeItem('t');ME=null;location.hash='#/';route()}
+async function nav(){let n=0,wn=0;WISH=new Set();if(ME&&!ME.is_admin){try{const[cs,ws]=await Promise.all([api('/cart'),api('/wishlist')]);n=cs.reduce((a,i)=>a+i.qty,0);wn=ws.length;WISH=new Set(ws.map(w=>w.product_id))}catch{}}
+  $('#nav').innerHTML=`<a href="#/">Shop</a>`+(ME?(ME.is_admin?`<a href="#/admin">Admin Dashboard</a><span class="badge">Admin</span><button onclick="logout()">Log out</button>`:`<a href="#/wishlist">Wishlist<span class="pill">${wn}</span></a><a href="#/orders">Orders</a><a href="#/cart">Cart<span class="pill">${n}</span></a><button onclick="logout()">Log out</button>`):`<a href="#/login">Log in</a><a href="#/admin-login">Admin</a>`)}
+async function logout(){try{await api('/logout',{method:'POST'})}catch{}localStorage.removeItem('t');ME=null;WISH=new Set();location.hash='#/';route()}
 async function route(){const[a,b]=location.hash.slice(2).split('/');
   try{if(!M.sizes)M=await api('/meta');if(!ME&&localStorage.t)ME=await api('/me').catch(()=>{localStorage.removeItem('t');return null});await nav();
-    if(['cart','checkout','orders'].includes(a)){if(!ME)return location.hash='#/login';if(ME.is_admin)return location.hash='#/admin'}
+    if(['cart','checkout','orders','wishlist'].includes(a)){if(!ME)return location.hash='#/login';if(ME.is_admin)return location.hash='#/admin'}
     if(a==='admin'){if(!ME)return location.hash='#/admin-login';if(!ME.is_admin){toast('Admins only',1);return location.hash='#/'}}
     if(a==='admin-login'&&ME?.is_admin)return location.hash='#/admin';
-    scrollTo(0,0);await({'':store,p:()=>product(b),cart,checkout,orders,login:()=>loginV('in'),'admin-login':adminLoginV,admin:adminV}[a]||store)()}catch(e){toast(e.message,1)}}
+    scrollTo(0,0);await({'':store,p:()=>product(b),wishlist,cart,checkout,orders,login:()=>loginV('in'),'admin-login':adminLoginV,admin:adminV}[a]||store)()}catch(e){toast(e.message,1)}}
 addEventListener('hashchange',route);route();
 
 /* shop */
@@ -83,25 +90,121 @@ function fil(){$('#fil').innerHTML=`<div class="tabs"><div>${['','Women','Men'].
  let t;$('#q').oninput=e=>{F.q=e.target.value;clearTimeout(t);t=setTimeout(grid,200)};
  document.querySelectorAll('.stripe button').forEach(b=>b.classList.toggle('on',b.title===F.colour))}
 function sw(el,id,c){el.closest('.card').querySelector('img').src=img(PM[id],c)}
+const stars=n=>`<span class="stars" aria-label="${n} out of 5 stars">${'★'.repeat(Math.round(n))}<span class="off">${'★'.repeat(5-Math.round(n))}</span></span>`;
 async function grid(){const p=new URLSearchParams({max:F.max});for(const k of['gender','category','size','colour','q'])if(F[k])p.set(k,F[k]);
   const ps=await api('/products?'+p);ps.forEach(x=>PM[x.id]=x);
   $('#cnt').textContent=ps.length+(ps.length===1?' item':' items')+(F.size||F.colour?' in stock for your pick':'');
-  $('#grid').innerHTML=ps.length?ps.map(x=>`<a class="card" href="#/p/${x.id}"><div class="im"><img src="${img(x,F.colour)}" alt="${esc(x.name)}" loading="lazy"></div><h3>${esc(x.name)}</h3><div class="m"><span>${esc(x.gender)} · ${esc(x.category)}</span><b>${inr(x.price)}</b></div><div class="dots">${x.colours.map(c=>`<i class="sw" style="background:${hex(c)}" onmouseenter="sw(this,${x.id},'${c}')"></i>`).join('')}</div></a>`).join(''):'<p class="mut">Nothing in stock matches. Clear a filter to see more.</p>'}
+  $('#grid').innerHTML=ps.length?ps.map(x=>{const w=WISH.has(x.id);return `<div class="card"><a style="text-decoration:none;display:block" href="#/p/${x.id}"><div class="im"><img src="${img(x,F.colour)}" alt="${esc(x.name)}" loading="lazy"></div><h3>${esc(x.name)}</h3><div class="m"><span>${esc(x.gender)} · ${esc(x.category)}</span><b>${inr(x.price)}</b></div></a><div class="card-foot"><span class="dots" style="margin-top:0">${x.colours.map(c=>`<i class="sw" style="background:${hex(c)}" onmouseenter="sw(this,${x.id},'${c}')"></i>`).join('')}</span><span style="display:flex;align-items:center;gap:6px"><span style="font-size:12px" class="mut">${x.review_count?`${stars(x.review_avg)} ${x.review_avg}`:''}</span><button type="button" class="wish-btn ${w?'on':''}" onclick="toggleWish(${x.id})">${w?'♥ Saved':'♡ Save'}</button></span></div></div>`}).join(''):'<p class="mut">Nothing in stock matches. Clear a filter to see more.</p>'}
 function store(){$('#app').innerHTML=`<section class="hero"><h1>Everyday clothes, in your size and your colour.</h1><p>Shirts, t-shirts, jeans, dresses and kurtas. Pick a colour below and see what is in stock.</p>
  <div class="stripe">${Object.keys(M.colours).map(c=>`<button title="${c}" style="background:${hex(c)};color:${ink(c)}" onclick="setF('colour','${c}');scrollTo({top:document.querySelector('.filters').offsetTop-70,behavior:'smooth'})">${c}</button>`).join('')}</div></section>
  <div class="filters" id="fil"></div><p class="cnt" id="cnt"></p><div class="grid" id="grid"></div>`;fil();return grid()}
 
 /* product */
-let P,SEL;
-async function product(id){P=await api('/products/'+id);SEL={c:'',s:''};pdraw()}
+let P,SEL,PR={avg:0,count:0,breakdown:{},reviews:[]},RV={rating:0,comment:''};
+async function product(id){
+  const[prod,revs]=await Promise.all([api('/products/'+id),api('/products/'+id+'/reviews')]);
+  P=prod;PR=revs;SEL={c:'',s:''};
+  const mine=ME&&!ME.is_admin?PR.reviews.find(r=>r.user_id===ME.id):null;
+  RV={rating:mine?mine.rating:0,comment:mine?mine.comment:''};
+  pdraw();
+}
 function pdraw(){const st=SEL.c?P.stock[SEL.c]:null,n=st&&SEL.s?st[SEL.s]:null,ok=SEL.c&&SEL.s&&n>0;
+  const mine=ME&&!ME.is_admin?PR.reviews.find(r=>r.user_id===ME.id):null;
   $('#app').innerHTML=`<div class="crumb"><a href="#/">Shop</a> / ${esc(P.gender)} / ${esc(P.category)}</div><div class="pd"><div class="im"><img src="${img(P,SEL.c)}" alt="${esc(P.name)}"></div><div><h1>${esc(P.name)}</h1><div class="price">${inr(P.price)}</div>
+  <div class="mut" style="margin:-4px 0 12px">${PR.count?`${stars(PR.avg)} <b>${PR.avg}</b> · ${PR.count} review${PR.count===1?'':'s'}`:'No reviews yet'}</div>
   <div class="sec">Colour${SEL.c?': '+SEL.c:''}</div><div class="frow" style="gap:10px">${P.colours.map(c=>`<button class="sw lg ${SEL.c===c?'on':''}" title="${c}" style="background:${hex(c)}" onclick="SEL.c='${c}';pdraw()"></button>`).join('')}</div>
   <div class="sec">Size${SEL.s?': '+SEL.s:''}</div><div class="frow" style="gap:8px">${M.sizes.map(s=>`<button class="chip sq ${SEL.s===s?'on':''}" ${st&&!st[s]?'disabled':''} onclick="SEL.s='${s}';pdraw()">${s}</button>`).join('')}</div>
   <p class="note ${n>0&&n<=3?'low':''}">${!SEL.c?'Choose a colour to see which sizes are in stock.':n===null?'':n===0?'Out of stock in this size':n<=3?`Only ${n} left`:'In stock'}</p>
   <button class="btn full red" ${ok?'':'disabled'} onclick="add()">${ok?'Add to cart':!SEL.c&&!SEL.s?'Pick a colour and a size':!SEL.c?'Pick a colour':!SEL.s?'Pick a size':'Unavailable'}</button>
-  <div class="spec">Fabric: ${esc(P.fabric)}<br>Sizes XS to XXL</div></div></div>`}
+  <button class="btn full outline" style="margin-top:10px" onclick="toggleWish(P.id,SEL.c,SEL.s)">${WISH.has(P.id)?'♥ Saved in wishlist · Remove':'♡ Add to wishlist (save for later)'}</button>
+  <div class="spec">Fabric: ${esc(P.fabric)}<br>Sizes XS to XXL</div></div></div>
+  <section class="rev-sec">
+    <h2>Customer Reviews</h2>
+    <div class="rev-grid">
+      <div>
+        <div class="box">
+          <div style="font:700 28px var(--head)">${PR.count?`${PR.avg} / 5`:'No ratings'}</div>
+          <div style="margin:4px 0 10px">${PR.count?`${stars(PR.avg)} <span class="mut">(${PR.count} review${PR.count===1?'':'s'})</span>`:'<span class="mut">Be the first to rate this item.</span>'}</div>
+          ${PR.count?[5,4,3,2,1].map(s=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:2px 0"><span>${s} ★</span><span class="mut">${PR.breakdown[s]||0}</span></div>`).join(''):''}
+        </div>
+        ${!ME?`<div class="box"><p style="margin:0 0 12px">Sign in as a customer to rate this product (1 to 5 stars).</p><a class="btn sm" href="#/login">Log in to review</a></div>`
+          :ME.is_admin?`<div class="box mut">Admin accounts cannot submit customer reviews. Manage all reviews in <a href="#/admin">Admin Dashboard</a>.</div>`
+          :`<div class="box">
+            <b>${mine?'Update your review':'Rate this product'}</b>
+            <div class="star-pick" role="group" aria-label="Star rating">
+              ${[1,2,3,4,5].map(s=>`<button type="button" class="star-btn ${RV.rating>=s?'on':''}" onclick="RV.rating=${s};pdraw()" title="${s} star${s>1?'s':''}">${s} ★</button>`).join('')}
+            </div>
+            <textarea id="rcom" placeholder="Write an optional review..." oninput="RV.comment=this.value">${esc(RV.comment)}</textarea>
+            <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn sm" onclick="saveRev()">${mine?'Update review':'Submit review'}</button>
+              ${mine?`<button class="chip sm danger" onclick="delMyRev()">Delete</button>`:''}
+            </div>
+          </div>`}
+      </div>
+      <div>
+        ${PR.reviews.length?PR.reviews.map(r=>`<div class="rev-card">
+          <div class="h"><div><b>${esc(r.user_name)}</b> ${stars(r.rating)} <span class="mut">(${r.rating}/5)</span></div><span class="mut" style="font-size:12px">${esc(r.updated||r.created)} UTC</span></div>
+          ${r.comment?`<p style="margin:6px 0 0">${esc(r.comment)}</p>`:'<p class="mut" style="margin:6px 0 0;font-size:13px">Rated without comment.</p>'}
+        </div>`).join(''):'<p class="mut">No customer reviews yet.</p>'}
+      </div>
+    </div>
+  </section>`}
+async function saveRev(){
+  if(!RV.rating){toast('Pick a rating from 1 to 5 stars',1);return}
+  try{PR=await api('/products/'+P.id+'/reviews',{method:'POST',body:{rating:RV.rating,comment:RV.comment}});toast('Review saved');pdraw()}catch(e){toast(e.message,1)}
+}
+async function delMyRev(){
+  try{PR=await api('/products/'+P.id+'/reviews',{method:'DELETE'});RV={rating:0,comment:''};toast('Review deleted');pdraw()}catch(e){toast(e.message,1)}
+}
 async function add(){if(!ME){toast('Log in to add items to your cart',1);return location.hash='#/login'}if(ME.is_admin){toast('Admin account cannot place orders — sign in as a customer to shop',1);return}try{await api('/cart',{method:'POST',body:{product_id:P.id,size:SEL.s,colour:SEL.c}});toast('Added to cart');nav();pdraw()}catch(e){toast(e.message,1)}}
+async function toggleWish(pid,colour='',size=''){
+  if(!ME){toast('Log in to save items to your wishlist',1);return location.hash='#/login'}
+  if(ME.is_admin){toast('Admin account cannot use customer wishlist',1);return}
+  try{
+    if(WISH.has(pid)){const r=await api('/wishlist/'+pid,{method:'DELETE'});WISH=new Set(r.items.map(w=>w.product_id));toast('Removed from wishlist')}
+    else{const r=await api('/wishlist',{method:'POST',body:{product_id:pid,colour,size}});WISH=new Set(r.items.map(w=>w.product_id));toast('Saved to wishlist')}
+    await nav();
+    if(location.hash.startsWith('#/p/'))pdraw();
+    else if(location.hash==='#/'||!location.hash)grid();
+  }catch(e){toast(e.message,1)}
+}
+let WL=[];
+async function wishlist(){
+  WL=await api('/wishlist');
+  $('#app').innerHTML=`<div class="page"><h1>Your wishlist</h1>${WL.length?WL.map((w,i)=>{
+    const col=w.colour&&w.colours.includes(w.colour)?w.colour:w.colours[0]||'';
+    const availSizes=M.sizes.filter(s=>(w.stock[col]?.[s]||0)>0);
+    const sz=w.size&&availSizes.includes(w.size)?w.size:(availSizes[0]||M.sizes[0]);
+    return `<div class="line" style="grid-template-columns:76px 1fr auto">
+      <a href="#/p/${w.product_id}"><img src="${img(w,col)}" alt="${esc(w.name)}"></a>
+      <div>
+        <a href="#/p/${w.product_id}" style="text-decoration:none"><b>${esc(w.name)}</b></a>
+        <div class="mut">${esc(w.gender)} · ${esc(w.category)} · ${inr(w.price)}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center">
+          <select id="wc${i}" style="width:auto;padding:5px 8px" onchange="wishColChg(${i})">${w.colours.map(c=>`<option ${c===col?'selected':''}>${esc(c)}</option>`).join('')}</select>
+          <select id="ws${i}" style="width:auto;padding:5px 8px">${M.sizes.map(s=>{const q=w.stock[col]?.[s]||0;return `<option value="${s}" ${s===sz?'selected':''} ${q===0?'disabled':''}>${s}${q===0?' (Out)':''}</option>`}).join('')}</select>
+          <button class="btn sm red" onclick="moveWishToCart(${w.product_id},${i})">Move to cart</button>
+          <button class="chip sm" onclick="rmWish(${w.product_id})">Remove</button>
+        </div>
+      </div>
+      <b>${inr(w.price)}</b>
+    </div>`;
+  }).join(''):'<p class="mut">Your wishlist is empty. <a href="#/">Browse items to save for later</a></p>'}</div>`;
+}
+function wishColChg(i){
+  const w=WL[i],col=$('#wc'+i).value;
+  $('#ws'+i).innerHTML=M.sizes.map(s=>{const q=w.stock[col]?.[s]||0;return `<option value="${s}" ${q===0?'disabled':''}>${s}${q===0?' (Out)':''}</option>`}).join('');
+}
+async function moveWishToCart(pid,i){
+  const colour=$('#wc'+i).value,size=$('#ws'+i).value;
+  try{
+    await api('/cart',{method:'POST',body:{product_id:pid,size,colour}});
+    await api('/wishlist/'+pid,{method:'DELETE'});
+    toast('Moved to cart');
+    await nav();wishlist();
+  }catch(e){toast(e.message,1)}
+}
+async function rmWish(pid){await api('/wishlist/'+pid,{method:'DELETE'});toast('Removed from wishlist');await nav();wishlist()}
 
 /* cart, checkout, orders */
 async function cart(){const it=await api('/cart'),tot=it.reduce((t,i)=>t+i.price*i.qty,0);
@@ -129,10 +232,10 @@ function adminLoginV(){$('#app').innerHTML=`<div class="page"><h1>Admin Login</h
 async function adminAuth(){try{const r=await api('/admin/login',{method:'POST',body:{email:$('#ae').value,password:$('#apw').value}});localStorage.t=r.token;ME=r.user;location.hash='#/admin';route()}catch(e){toast(e.message,1)}}
 
 /* admin */
-let ST={},EID=null,CS=[],ADM={tab:'items',q:'',sf:'all',cq:'',oq:'',formOpen:false,expItem:null,expCust:null,items:[],customers:[],orders:[]};
+let ST={},EID=null,CS=[],ADM={tab:'items',q:'',sf:'all',cq:'',oq:'',rq:'',rf:'all',wq:'',formOpen:false,expItem:null,expCust:null,items:[],customers:[],orders:[],reviewsData:{summary:{total_reviews:0,avg_rating:0,reviewed_products:0,breakdown:{5:0,4:0,3:0,2:0,1:0}},reviews:[]},wishlistData:{summary:{total_items:0,unique_customers:0,unique_products:0,total_value:0,top_products:[]},items:[]}};
 async function adminV(){
-  const[items,customers,orders]=await Promise.all([api('/admin/items'),api('/admin/customers'),api('/admin/orders')]);
-  ADM.items=items;ADM.customers=customers;ADM.orders=orders;
+  const[items,customers,orders,reviewsData,wishlistData]=await Promise.all([api('/admin/items'),api('/admin/customers'),api('/admin/orders'),api('/admin/reviews'),api('/admin/wishlist')]);
+  ADM.items=items;ADM.customers=customers;ADM.orders=orders;ADM.reviewsData=reviewsData;ADM.wishlistData=wishlistData;
   renderAdmin();
 }
 function toggleItemForm(open,reset=true){
@@ -142,7 +245,7 @@ function toggleItemForm(open,reset=true){
   if(open&&reset){$('#an').value='';$('#ag').value='Women';$('#ac').value='';$('#ap').value='';$('#af').value='';$('#ai').value='';$('#acol').value='';grid2()}
 }
 function renderAdmin(){
-  const items=ADM.items,customers=ADM.customers,orders=ADM.orders;
+  const items=ADM.items,customers=ADM.customers,orders=ADM.orders,revs=ADM.reviewsData,wish=ADM.wishlistData;
   const totalStock=items.reduce((t,i)=>t+i.total_stock,0);
   const lowVars=items.reduce((t,i)=>t+i.low_stock_variants,0);
   const outVars=items.reduce((t,i)=>t+i.out_of_stock_variants,0);
@@ -157,6 +260,8 @@ function renderAdmin(){
       <div class="kpi"><span class="lab">Customers</span><div class="v">${customers.length}</div></div>
       <div class="kpi"><span class="lab">Orders</span><div class="v">${orders.length}</div></div>
       <div class="kpi"><span class="lab">Total Revenue</span><div class="v">${inr(revenue)}</div></div>
+      <div class="kpi"><span class="lab">Reviews (reviews.db)</span><div class="v">${revs.summary.total_reviews}${revs.summary.total_reviews?` · ${revs.summary.avg_rating}★`:''}</div></div>
+      <div class="kpi"><span class="lab">Wishlist (wishlist.db)</span><div class="v">${wish.summary.total_items}</div></div>
     </div>
     <div id="itemFormWrap" class="box" style="display:${ADM.formOpen?'block':'none'}">
       <h2 id="ft" style="margin-bottom:14px">${EID?'Edit item #'+EID:'Add a new item'}</h2>
@@ -169,6 +274,8 @@ function renderAdmin(){
       <button class="atab ${ADM.tab==='items'?'on':''}" onclick="ADM.tab='items';renderAdmin()">Items & Data (${items.length})</button>
       <button class="atab ${ADM.tab==='customers'?'on':''}" onclick="ADM.tab='customers';renderAdmin()">Customer Data (${customers.length})</button>
       <button class="atab ${ADM.tab==='orders'?'on':''}" onclick="ADM.tab='orders';renderAdmin()">Orders (${orders.length})</button>
+      <button class="atab ${ADM.tab==='reviews'?'on':''}" onclick="ADM.tab='reviews';renderAdmin()">Reviews DB (${revs.summary.total_reviews})</button>
+      <button class="atab ${ADM.tab==='wishlist'?'on':''}" onclick="ADM.tab='wishlist';renderAdmin()">Wishlist DB (${wish.summary.total_items})</button>
     </div>
     <div id="adminTab"></div>
   </div>`;
@@ -194,7 +301,7 @@ function renderAdminTab(){
       </select>
     </div>
     <div style="overflow:auto"><table>
-      <tr><th>Item<th>Dept / Category<th>Price<th>Stock Data<th>Sales Data<th>Actions</tr>
+      <tr><th>Item<th>Dept / Category<th>Price<th>Stock Data<th>Sales, Reviews & Wishlist<th>Actions</tr>
       ${list.length?list.map(p=>{
         const exp=ADM.expItem===p.id;
         return `<tr>
@@ -202,7 +309,7 @@ function renderAdminTab(){
           <td>${esc(p.gender)} · ${esc(p.category)}</td>
           <td><b>${inr(p.price)}</b></td>
           <td><b>${p.total_stock}</b> units<div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap">${p.low_stock_variants?`<span class="badge warn">${p.low_stock_variants} low</span>`:''}${p.out_of_stock_variants?`<span class="badge bad">${p.out_of_stock_variants} out</span>`:''}${!p.low_stock_variants&&!p.out_of_stock_variants?'<span class="badge soft">Healthy</span>':''}</div></td>
-          <td><b>${p.units_sold}</b> sold<div class="mut" style="font-size:12px">${inr(p.revenue)} rev · ${p.order_count} orders</div></td>
+          <td><b>${p.units_sold}</b> sold · ${p.review_count?`${stars(p.review_avg)} ${p.review_avg} (${p.review_count})`:'<span class="mut">No reviews</span>'}<div class="mut" style="font-size:12px">${inr(p.revenue)} rev · ${p.order_count} orders · ♥ ${p.wishlist_count||0} wishlisted</div></td>
           <td style="white-space:nowrap">
             <button class="chip sm ${exp?'on':''}" onclick="ADM.expItem=ADM.expItem===${p.id}?null:${p.id};renderAdminTab()">${exp?'Hide data':'Item data'}</button>
             <button class="chip sm" onclick="editP(${p.id})">Edit</button>
@@ -223,6 +330,8 @@ function renderAdminTab(){
                 <div>Inventory value: <b>${inr(p.total_stock*p.price)}</b></div>
                 <div>Units sold: <b>${p.units_sold}</b> across <b>${p.order_count}</b> orders</div>
                 <div>Total revenue: <b>${inr(p.revenue)}</b></div>
+                <div>Customer rating: <b>${p.review_count?`${p.review_avg} / 5 (${p.review_count} reviews)`:'No reviews'}</b></div>
+                <div>Saved in wishlists: <b>${p.wishlist_count||0}</b> customer${(p.wishlist_count||0)===1?'':'s'}</div>
                 <div>Low-stock variants (1–3): <b>${p.low_stock_variants}</b></div>
                 <div>Out-of-stock variants (0): <b>${p.out_of_stock_variants}</b></div>
                 <div style="margin-top:8px"><a href="#/p/${p.id}">View product in store →</a></div>
@@ -240,7 +349,7 @@ function renderAdminTab(){
       <span class="mut">${list.length} customer${list.length===1?'':'s'}</span>
     </div>
     <div style="overflow:auto"><table>
-      <tr><th>Customer<th>Email<th>Joined (UTC)<th>Orders<th>Total Spent<th>Cart<th>Actions</tr>
+      <tr><th>Customer<th>Email<th>Joined (UTC)<th>Orders<th>Total Spent<th>Reviews<th>Wishlist<th>Cart<th>Actions</tr>
       ${list.length?list.map(c=>{
         const exp=ADM.expCust===c.id;
         return `<tr>
@@ -249,22 +358,26 @@ function renderAdminTab(){
           <td class="mut">${esc(c.created||'—')}</td>
           <td>${c.order_count}</td>
           <td><b>${inr(c.total_spent)}</b></td>
+          <td>${c.review_count||0}</td>
+          <td>${c.wishlist_count||0}</td>
           <td>${c.cart_count} item${c.cart_count===1?'':'s'}</td>
           <td><button class="chip sm ${exp?'on':''}" onclick="ADM.expCust=ADM.expCust===${c.id}?null:${c.id};renderAdminTab()">${exp?'Hide data':'Customer data'}</button></td>
-        </tr>${exp?`<tr class="subrow"><td colspan="7">
+        </tr>${exp?`<tr class="subrow"><td colspan="9">
           <div class="detail-grid">
             <div><b>Order History (${c.orders.length})</b>
               <div style="margin-top:8px">${c.orders.length?c.orders.map(o=>ordHtml(o)).join(''):'<p class="mut">No orders placed yet.</p>'}</div>
             </div>
             <div><b>Current Cart (${c.cart_count} units)</b>
-              <div class="box" style="margin-top:8px;margin-bottom:0">${c.cart_items.length?c.cart_items.map(i=>`<div>${i.qty} × <b>${esc(i.name)}</b> <span class="mut">(${esc(i.size)}, ${esc(i.colour)})</span> — ${inr(i.price*i.qty)}</div>`).join(''):'<span class="mut">Cart is empty.</span>'}</div>
+              <div class="box" style="margin-top:8px;margin-bottom:12px">${c.cart_items.length?c.cart_items.map(i=>`<div>${i.qty} × <b>${esc(i.name)}</b> <span class="mut">(${esc(i.size)}, ${esc(i.colour)})</span> — ${inr(i.price*i.qty)}</div>`).join(''):'<span class="mut">Cart is empty.</span>'}</div>
+              <b>Wishlist (${c.wishlist_count||0} items)</b>
+              <div class="box" style="margin-top:8px;margin-bottom:0">${c.wishlist_items?.length?c.wishlist_items.map(w=>`<div>♥ <b>${esc(w.name)}</b> ${w.colour||w.size?`<span class="mut">(${[w.colour,w.size].filter(Boolean).map(esc).join(', ')})</span>`:''} — ${inr(w.price)}</div>`).join(''):'<span class="mut">No wishlist items.</span>'}</div>
               <div class="mut" style="margin-top:8px;font-size:13px">Last order: ${esc(c.last_order||'Never')}</div>
             </div>
           </div>
         </td></tr>`:''}`;
-      }).join(''):'<tr><td colspan="7" class="mut">No customer accounts found yet.</td></tr>'}
+      }).join(''):'<tr><td colspan="9" class="mut">No customer accounts found yet.</td></tr>'}
     </table></div>`;
-  }else{
+  }else if(ADM.tab==='orders'){
     const ql=ADM.oq.trim().toLowerCase();
     const list=ADM.orders.filter(o=>!ql||[String(o.id),o.email,o.customer_name].some(v=>String(v||'').toLowerCase().includes(ql)));
     $('#adminTab').innerHTML=`<div class="toolbar">
@@ -272,8 +385,63 @@ function renderAdminTab(){
       <span class="mut">${list.length} order${list.length===1?'':'s'}</span>
     </div>
     ${list.length?list.map(o=>ordHtml(o,1)).join(''):'<p class="mut">No orders found.</p>'}`;
+  }else if(ADM.tab==='reviews'){
+    const sum=ADM.reviewsData.summary;
+    const ql=ADM.rq.trim().toLowerCase();
+    const list=ADM.reviewsData.reviews.filter(r=>{
+      if(ADM.rf!=='all'&&r.rating!==+ADM.rf)return false;
+      if(!ql)return true;
+      return [r.product_name,r.user_name,r.user_email,r.comment,String(r.id),String(r.product_id)].some(v=>String(v||'').toLowerCase().includes(ql));
+    });
+    $('#adminTab').innerHTML=`<div class="box" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;align-items:center">
+      <div><b>Separate Database: <code>reviews.db</code></b><div class="mut" style="font-size:13px">${sum.total_reviews} total reviews · ${sum.avg_rating} ★ average · ${sum.reviewed_products} products reviewed</div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${[5,4,3,2,1].map(s=>`<span class="badge soft">${s}★: ${sum.breakdown[s]||0}</span>`).join('')}</div>
+    </div>
+    <div class="toolbar">
+      <input id="rq" placeholder="Search reviews by product, customer, or comment..." value="${esc(ADM.rq)}" oninput="ADM.rq=this.value;renderAdminTab()">
+      <select onchange="ADM.rf=this.value;renderAdminTab()">
+        <option value="all" ${ADM.rf==='all'?'selected':''}>All ratings</option>
+        ${[5,4,3,2,1].map(s=>`<option value="${s}" ${ADM.rf===String(s)?'selected':''}>${s} star${s>1?'s':''}</option>`).join('')}
+      </select>
+    </div>
+    <div style="overflow:auto"><table>
+      <tr><th>ID<th>Product<th>Customer<th>Rating<th>Comment<th>Updated (UTC)<th>Actions</tr>
+      ${list.length?list.map(r=>`<tr>
+        <td>#${r.id}</td>
+        <td><a href="#/p/${r.product_id}"><b>${esc(r.product_name)}</b></a><div class="mut" style="font-size:12px">Product #${r.product_id}${r.product_category?' · '+esc(r.product_gender+' · '+r.product_category):''}</div></td>
+        <td><b>${esc(r.user_name)}</b><div class="mut" style="font-size:12px">${esc(r.user_email)}</div></td>
+        <td style="white-space:nowrap">${stars(r.rating)} <span class="mut">(${r.rating}/5)</span></td>
+        <td style="max-width:300px">${r.comment?esc(r.comment):'<span class="mut">—</span>'}</td>
+        <td class="mut" style="font-size:12px">${esc(r.updated||r.created)}</td>
+        <td><button class="chip sm danger" onclick="delRev(${r.id})">Delete</button></td>
+      </tr>`).join(''):'<tr><td colspan="7" class="mut">No reviews in reviews.db match.</td></tr>'}
+    </table></div>`;
+  }else{
+    const sum=ADM.wishlistData.summary;
+    const ql=ADM.wq.trim().toLowerCase();
+    const list=ADM.wishlistData.items.filter(w=>!ql||[w.product_name,w.user_name,w.user_email,w.colour,w.size,String(w.id),String(w.product_id)].some(v=>String(v||'').toLowerCase().includes(ql)));
+    $('#adminTab').innerHTML=`<div class="box" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;align-items:center">
+      <div><b>Separate Database: <code>wishlist.db</code></b><div class="mut" style="font-size:13px">${sum.total_items} saved items · ${sum.unique_customers} customers · ${sum.unique_products} products · ${inr(sum.total_value)} total value</div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${sum.top_products.length?sum.top_products.map(t=>`<span class="badge soft">${esc(t.product_name)}: ${t.count}</span>`).join(''):'<span class="mut">No wishlist items yet</span>'}</div>
+    </div>
+    <div class="toolbar">
+      <input id="wq" placeholder="Search wishlist by product, customer, colour, size..." value="${esc(ADM.wq)}" oninput="ADM.wq=this.value;renderAdminTab()">
+      <span class="mut">${list.length} saved item${list.length===1?'':'s'}</span>
+    </div>
+    <div style="overflow:auto"><table>
+      <tr><th>ID<th>Product<th>Customer<th>Preferred Option<th>Price<th>Saved (UTC)<th>Actions</tr>
+      ${list.length?list.map(w=>`<tr>
+        <td>#${w.id}</td>
+        <td><a href="#/p/${w.product_id}"><b>${esc(w.product_name)}</b></a><div class="mut" style="font-size:12px">Product #${w.product_id}${w.product_category?' · '+esc(w.product_gender+' · '+w.product_category):''}</div></td>
+        <td><b>${esc(w.user_name)}</b><div class="mut" style="font-size:12px">${esc(w.user_email)}</div></td>
+        <td>${w.colour||w.size?`${esc(w.colour||'Any colour')} · ${esc(w.size||'Any size')}`:'<span class="mut">Not selected yet</span>'}</td>
+        <td><b>${inr(w.price)}</b></td>
+        <td class="mut" style="font-size:12px">${esc(w.created)}</td>
+        <td><button class="chip sm danger" onclick="delWish(${w.id})">Delete</button></td>
+      </tr>`).join(''):'<tr><td colspan="7" class="mut">No items in wishlist.db match.</td></tr>'}
+    </table></div>`;
   }
-  if(['aq','cq','oq'].includes(focusId)){const el=$('#'+focusId);if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}}
+  if(['aq','cq','oq','rq','wq'].includes(focusId)){const el=$('#'+focusId);if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}}
 }
 function grid2(){CS=($('#acol').value||'').split(',').map(s=>s.trim()).filter(Boolean).map(s=>s[0].toUpperCase()+s.slice(1).toLowerCase());
   for(const c of CS)ST[c]??=Object.fromEntries(M.sizes.map(s=>[s,5]));
@@ -286,4 +454,12 @@ async function saveP(){const stock={};for(const c of CS)stock[c]=ST[c];
 async function delP(id){const p=ADM.items.find(x=>x.id===id);
   if(!confirm(`Delete "${p?p.name:'item #'+id}"? This removes the item and its stock.`))return;
   try{await api('/admin/products/'+id,{method:'DELETE'});toast('Item deleted');M=await api('/meta');if(ADM.expItem===id)ADM.expItem=null;await adminV()}catch(e){toast(e.message,1)}}
+async function delRev(id){
+  if(!confirm(`Delete review #${id} from reviews.db?`))return;
+  try{await api('/admin/reviews/'+id,{method:'DELETE'});toast('Review deleted');await adminV()}catch(e){toast(e.message,1)}
+}
+async function delWish(id){
+  if(!confirm(`Delete wishlist entry #${id} from wishlist.db?`))return;
+  try{await api('/admin/wishlist/'+id,{method:'DELETE'});toast('Wishlist item deleted');await adminV()}catch(e){toast(e.message,1)}
+}
 </script></body></html>

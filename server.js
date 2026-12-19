@@ -1,5 +1,34 @@
 const express=require('express'),Database=require('better-sqlite3'),crypto=require('crypto'),path=require('path');
 const db=new Database(path.join(__dirname,'threadline.db'));db.pragma('foreign_keys=ON');
+const reviewsDb=new Database(path.join(__dirname,'reviews.db'));
+reviewsDb.exec(`
+CREATE TABLE IF NOT EXISTS reviews(
+  id INTEGER PRIMARY KEY,
+  product_id INT NOT NULL,
+  user_id INT NOT NULL,
+  user_name TEXT NOT NULL,
+  user_email TEXT NOT NULL,
+  product_name TEXT DEFAULT '',
+  rating INT NOT NULL CHECK(rating BETWEEN 1 AND 5),
+  comment TEXT DEFAULT '',
+  created TEXT DEFAULT CURRENT_TIMESTAMP,
+  updated TEXT DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(product_id,user_id)
+);`);
+const wishlistDb=new Database(path.join(__dirname,'wishlist.db'));
+wishlistDb.exec(`
+CREATE TABLE IF NOT EXISTS wishlist(
+  id INTEGER PRIMARY KEY,
+  user_id INT NOT NULL,
+  user_name TEXT NOT NULL,
+  user_email TEXT NOT NULL,
+  product_id INT NOT NULL,
+  product_name TEXT DEFAULT '',
+  size TEXT DEFAULT '',
+  colour TEXT DEFAULT '',
+  created TEXT DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(user_id,product_id)
+);`);
 db.exec(`
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE,name TEXT,hash TEXT,salt TEXT,is_admin INT DEFAULT 0,created TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user_id INT);
@@ -68,7 +97,15 @@ Nehru Collar Kurta|Men|Kurtas|1599|Linen blend|Beige,Blue,Black`;
     saveProduct(null,{name:n,gender:g,category:c,price:p,fabric:f,stock})}
 }
 function hydrate(ps){const st=db.prepare('SELECT size,colour,qty FROM stock WHERE product_id=? ORDER BY rowid');
-  return ps.map(p=>{p.stock={};for(const s of st.all(p.id))(p.stock[s.colour]??={})[s.size]=s.qty;p.colours=Object.keys(p.stock);return p})}
+  const revStats=new Map(reviewsDb.prepare('SELECT product_id,COUNT(*) review_count,ROUND(AVG(rating),1) review_avg FROM reviews GROUP BY product_id').all().map(r=>[r.product_id,r]));
+  return ps.map(p=>{p.stock={};for(const s of st.all(p.id))(p.stock[s.colour]??={})[s.size]=s.qty;p.colours=Object.keys(p.stock);
+    const rs=revStats.get(p.id);p.review_count=rs?rs.review_count:0;p.review_avg=rs?rs.review_avg:0;return p})}
+function productReviewsPayload(pid){
+  const list=reviewsDb.prepare('SELECT id,product_id,user_id,user_name,rating,comment,created,updated FROM reviews WHERE product_id=? ORDER BY updated DESC,id DESC').all(pid);
+  const breakdown={5:0,4:0,3:0,2:0,1:0};
+  let sum=0;for(const r of list){sum+=r.rating;breakdown[r.rating]=(breakdown[r.rating]||0)+1}
+  return {avg:list.length?Math.round((sum/list.length)*10)/10:0,count:list.length,breakdown,reviews:list};
+}
 const app=express();app.use(express.json());app.use(express.static(path.join(__dirname,'public')));
 const wrap=f=>(q,r)=>{try{f(q,r)}catch(e){r.status(400).json({error:e.message})}};
 const auth=(q,r,n)=>{const u=db.prepare('SELECT u.id,u.email,u.name,u.is_admin FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=?').get((q.headers.authorization||'').slice(7));
@@ -109,6 +146,57 @@ app.get('/api/products',wrap((q,r)=>{const{gender,category,size,colour,min,max,q
   if(size||colour){sql+=' AND EXISTS(SELECT 1 FROM stock k WHERE k.product_id=p.id AND k.qty>0'+(size?' AND k.size=?':'')+(colour?' AND k.colour=?':'')+')';if(size)a.push(size);if(colour)a.push(colour)}
   r.json(hydrate(db.prepare(sql+' ORDER BY id').all(...a)))}));
 app.get('/api/products/:id',wrap((q,r)=>{const p=db.prepare('SELECT * FROM products WHERE id=?').get(q.params.id);if(!p)throw new Error('Product not found');r.json(hydrate([p])[0])}));
+app.get('/api/products/:id/reviews',wrap((q,r)=>{const p=db.prepare('SELECT id FROM products WHERE id=?').get(q.params.id);if(!p)throw new Error('Product not found');r.json(productReviewsPayload(+q.params.id))}));
+app.post('/api/products/:id/reviews',auth,wrap((q,r)=>{
+  if(q.user.is_admin)return r.status(403).json({error:'Admin account cannot submit customer reviews'});
+  const pid=+q.params.id,p=db.prepare('SELECT id,name FROM products WHERE id=?').get(pid);
+  if(!p)throw new Error('Product not found');
+  const rating=Number(q.body.rating);
+  if(!Number.isInteger(rating)||rating<1||rating>5)throw new Error('Select a star rating from 1 to 5');
+  const comment=String(q.body.comment||'').trim().slice(0,1000);
+  reviewsDb.prepare(`INSERT INTO reviews(product_id,user_id,user_name,user_email,product_name,rating,comment)
+    VALUES(?,?,?,?,?,?,?) ON CONFLICT(product_id,user_id) DO UPDATE SET
+    user_name=excluded.user_name,user_email=excluded.user_email,product_name=excluded.product_name,
+    rating=excluded.rating,comment=excluded.comment,updated=CURRENT_TIMESTAMP`)
+    .run(pid,q.user.id,q.user.name,q.user.email,p.name,rating,comment);
+  r.json({saved:true,...productReviewsPayload(pid)});
+}));
+app.delete('/api/products/:id/reviews',auth,wrap((q,r)=>{
+  const pid=+q.params.id;
+  reviewsDb.prepare('DELETE FROM reviews WHERE product_id=? AND user_id=?').run(pid,q.user.id);
+  r.json({deleted:true,...productReviewsPayload(pid)});
+}));
+
+function wishlistRows(userId){
+  const rows=wishlistDb.prepare('SELECT id,product_id,size,colour,created FROM wishlist WHERE user_id=? ORDER BY id DESC').all(userId);
+  if(!rows.length)return [];
+  const prodMap=new Map(hydrate(db.prepare('SELECT * FROM products').all()).map(p=>[p.id,p]));
+  return rows.map(w=>{
+    const p=prodMap.get(w.product_id);
+    if(!p)return null;
+    return {...w,name:p.name,gender:p.gender,category:p.category,price:p.price,image:p.image,colours:p.colours,stock:p.stock};
+  }).filter(Boolean);
+}
+app.get('/api/wishlist',auth,(q,r)=>r.json(q.user.is_admin?[]:wishlistRows(q.user.id)));
+app.post('/api/wishlist',auth,wrap((q,r)=>{
+  if(q.user.is_admin)return r.status(403).json({error:'Admin account cannot use customer wishlist'});
+  const pid=+q.body.product_id;
+  const p=db.prepare('SELECT id,name FROM products WHERE id=?').get(pid);
+  if(!p)throw new Error('Product not found');
+  const size=String(q.body.size||'').trim(),colour=String(q.body.colour||'').trim();
+  wishlistDb.prepare(`INSERT INTO wishlist(user_id,user_name,user_email,product_id,product_name,size,colour)
+    VALUES(?,?,?,?,?,?,?) ON CONFLICT(user_id,product_id) DO UPDATE SET
+    user_name=excluded.user_name,user_email=excluded.user_email,product_name=excluded.product_name,
+    size=CASE WHEN excluded.size!='' THEN excluded.size ELSE wishlist.size END,
+    colour=CASE WHEN excluded.colour!='' THEN excluded.colour ELSE wishlist.colour END`)
+    .run(q.user.id,q.user.name,q.user.email,pid,p.name,size,colour);
+  r.json({saved:true,items:wishlistRows(q.user.id)});
+}));
+app.delete('/api/wishlist/:productId',auth,wrap((q,r)=>{
+  const pid=+q.params.productId;
+  wishlistDb.prepare('DELETE FROM wishlist WHERE user_id=? AND product_id=?').run(q.user.id,pid);
+  r.json({deleted:true,items:wishlistRows(q.user.id)});
+}));
 
 const cartRows=id=>db.prepare(`SELECT c.product_id,c.size,c.colour,c.qty,p.name,p.price,p.image,
   (SELECT qty FROM stock k WHERE k.product_id=c.product_id AND k.size=c.size AND k.colour=c.colour) avail FROM cart c JOIN products p ON p.id=c.product_id WHERE c.user_id=? ORDER BY c.rowid`).all(id);
@@ -141,6 +229,7 @@ app.get('/api/orders',auth,(q,r)=>r.json(orders('WHERE o.user_id=?')(q.user.id))
 app.get('/api/admin/orders',admin,(q,r)=>r.json(orders('')()));
 app.get('/api/admin/items',admin,wrap((q,r)=>{
   const sales=new Map(db.prepare('SELECT product_id,COALESCE(SUM(qty),0) units_sold,COALESCE(SUM(qty*price),0) revenue,COUNT(DISTINCT order_id) order_count FROM order_items GROUP BY product_id').all().map(x=>[x.product_id,x]));
+  const wishCounts=new Map(wishlistDb.prepare('SELECT product_id,COUNT(*) n FROM wishlist GROUP BY product_id').all().map(x=>[x.product_id,x.n]));
   const items=hydrate(db.prepare('SELECT * FROM products ORDER BY id DESC').all()).map(p=>{
     let total_stock=0,low_stock_variants=0,out_of_stock_variants=0;
     for(const c of p.colours)for(const s of SIZES){
@@ -150,26 +239,79 @@ app.get('/api/admin/items',admin,wrap((q,r)=>{
       else if(qty<=3)low_stock_variants++;
     }
     const st=sales.get(p.id)||{units_sold:0,revenue:0,order_count:0};
-    return {...p,total_stock,low_stock_variants,out_of_stock_variants,units_sold:st.units_sold,revenue:st.revenue,order_count:st.order_count};
+    return {...p,total_stock,low_stock_variants,out_of_stock_variants,units_sold:st.units_sold,revenue:st.revenue,order_count:st.order_count,wishlist_count:wishCounts.get(p.id)||0};
   });
   r.json(items);
 }));
 app.get('/api/admin/customers',admin,wrap((q,r)=>{
   const users=db.prepare('SELECT id,email,name,created FROM users WHERE is_admin=0 ORDER BY id DESC').all();
+  const revCounts=new Map(reviewsDb.prepare('SELECT user_id,COUNT(*) n FROM reviews GROUP BY user_id').all().map(x=>[x.user_id,x.n]));
+  const prodMap=new Map(db.prepare('SELECT id,name,price FROM products').all().map(p=>[p.id,p]));
   const customers=users.map(u=>{
     const custOrders=orders('WHERE o.user_id=?')(u.id);
     const cart_items=cartRows(u.id);
+    const wishlist_items=wishlistDb.prepare('SELECT id,product_id,product_name,size,colour,created FROM wishlist WHERE user_id=? ORDER BY id DESC').all(u.id)
+      .map(w=>{const p=prodMap.get(w.product_id);return {...w,name:p?p.name:w.product_name,price:p?p.price:0}});
     return {
       ...u,
       order_count:custOrders.length,
       total_spent:custOrders.reduce((t,o)=>t+o.total,0),
       last_order:custOrders[0]?.created||null,
       cart_count:cart_items.reduce((t,i)=>t+i.qty,0),
+      review_count:revCounts.get(u.id)||0,
+      wishlist_count:wishlist_items.length,
+      wishlist_items,
       orders:custOrders,
       cart_items
     };
   });
   r.json(customers);
+}));
+app.get('/api/admin/wishlist',admin,wrap((q,r)=>{
+  const rows=wishlistDb.prepare('SELECT * FROM wishlist ORDER BY created DESC,id DESC').all();
+  const prodMap=new Map(db.prepare('SELECT id,name,gender,category,price FROM products').all().map(p=>[p.id,p]));
+  const custSet=new Set(),prodCounts=new Map();
+  let total_value=0;
+  const items=rows.map(w=>{
+    custSet.add(w.user_id);
+    const p=prodMap.get(w.product_id);
+    const pname=p?p.name:(w.product_name||'Deleted product');
+    const price=p?p.price:0;
+    total_value+=price;
+    const prev=prodCounts.get(w.product_id)||{product_id:w.product_id,product_name:pname,count:0};
+    prev.count++;prodCounts.set(w.product_id,prev);
+    return {...w,product_name:pname,product_category:p?.category||'',product_gender:p?.gender||'',price};
+  });
+  const top_products=[...prodCounts.values()].sort((a,b)=>b.count-a.count).slice(0,5);
+  r.json({
+    summary:{total_items:items.length,unique_customers:custSet.size,unique_products:prodCounts.size,total_value,top_products},
+    items
+  });
+}));
+app.delete('/api/admin/wishlist/:id',admin,wrap((q,r)=>{
+  const id=+q.params.id;
+  if(!wishlistDb.prepare('DELETE FROM wishlist WHERE id=?').run(id).changes)throw new Error('Wishlist entry not found');
+  r.json({deleted:true,id});
+}));
+app.get('/api/admin/reviews',admin,wrap((q,r)=>{
+  const rows=reviewsDb.prepare('SELECT * FROM reviews ORDER BY updated DESC,id DESC').all();
+  const prodMap=new Map(db.prepare('SELECT id,name,gender,category,price FROM products').all().map(p=>[p.id,p]));
+  const breakdown={5:0,4:0,3:0,2:0,1:0};
+  let sum=0;const prodSet=new Set();
+  const reviews=rows.map(rv=>{
+    sum+=rv.rating;breakdown[rv.rating]=(breakdown[rv.rating]||0)+1;prodSet.add(rv.product_id);
+    const p=prodMap.get(rv.product_id);
+    return {...rv,product_name:p?p.name:(rv.product_name||'Deleted product'),product_category:p?.category||'',product_gender:p?.gender||''};
+  });
+  r.json({
+    summary:{total_reviews:reviews.length,avg_rating:reviews.length?Math.round((sum/reviews.length)*10)/10:0,reviewed_products:prodSet.size,breakdown},
+    reviews
+  });
+}));
+app.delete('/api/admin/reviews/:id',admin,wrap((q,r)=>{
+  const id=+q.params.id;
+  if(!reviewsDb.prepare('DELETE FROM reviews WHERE id=?').run(id).changes)throw new Error('Review not found');
+  r.json({deleted:true,id});
 }));
 app.post('/api/admin/products',admin,wrap((q,r)=>r.json({id:saveProduct(null,q.body)})));
 app.put('/api/admin/products/:id',admin,wrap((q,r)=>r.json({id:saveProduct(+q.params.id,q.body)})));
@@ -182,6 +324,8 @@ app.delete('/api/admin/products/:id',admin,wrap((q,r)=>{
     db.prepare('DELETE FROM stock WHERE product_id=?').run(id);
     db.prepare('DELETE FROM products WHERE id=?').run(id);
   })();
+  reviewsDb.prepare('DELETE FROM reviews WHERE product_id=?').run(id);
+  wishlistDb.prepare('DELETE FROM wishlist WHERE product_id=?').run(id);
   r.json({deleted:true,id});
 }));
 app.listen(process.env.PORT||3000,()=>console.log('ThreadLine on http://localhost:'+(process.env.PORT||3000)));
