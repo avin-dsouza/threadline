@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS wishlist(
   UNIQUE(user_id,product_id)
 );`);
 db.exec(`
-CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE,name TEXT,hash TEXT,salt TEXT,is_admin INT DEFAULT 0,created TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE,name TEXT,hash TEXT,salt TEXT,is_admin INT DEFAULT 0,created TEXT DEFAULT CURRENT_TIMESTAMP,phone TEXT DEFAULT '',address TEXT DEFAULT '');
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user_id INT);
 CREATE TABLE IF NOT EXISTS products(id INTEGER PRIMARY KEY,name TEXT,gender TEXT,category TEXT,price REAL,image TEXT,fabric TEXT);
 CREATE TABLE IF NOT EXISTS stock(product_id INT,size TEXT,colour TEXT,qty INT,PRIMARY KEY(product_id,size,colour));
@@ -39,6 +39,8 @@ CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY,user_id INT,total REAL,
 CREATE TABLE IF NOT EXISTS order_items(order_id INT,product_id INT,name TEXT,size TEXT,colour TEXT,qty INT,price REAL);`);
 const userCols=db.prepare('PRAGMA table_info(users)').all().map(c=>c.name);
 if(!userCols.includes('created')){db.exec('ALTER TABLE users ADD COLUMN created TEXT');db.exec("UPDATE users SET created=CURRENT_TIMESTAMP WHERE created IS NULL")}
+if(!userCols.includes('phone'))db.exec("ALTER TABLE users ADD COLUMN phone TEXT DEFAULT ''");
+if(!userCols.includes('address'))db.exec("ALTER TABLE users ADD COLUMN address TEXT DEFAULT ''");
 const SIZES=['XS','S','M','L','XL','XXL'];
 const COL={Blue:'#3b6ea8',Navy:'#1f2f55',Black:'#1c1c1c',White:'#f1efe9',Red:'#b83a3a',Green:'#4f7a52',Pink:'#e3a6b5',Beige:'#d8c3a5',Grey:'#8d9096',Yellow:'#e2b93b',Maroon:'#6d2432'};
 const hash=(p,s)=>crypto.scryptSync(p,s,32).toString('hex');
@@ -63,6 +65,35 @@ function saveProduct(id,b){
     for(const c of cols)for(const s of SIZES)ins.run(id,s,c,Math.max(0,parseInt(b.stock[c][s])||0));
     return id})();
 }
+const PROD_IMGS={
+  'Linen Camp Shirt':'/images/men-shirt.jpg',
+  'Oxford Button-Down':'/images/men-oxford.jpg',
+  'Checked Flannel Shirt':'/images/men-flannel.jpg',
+  'Relaxed Poplin Shirt':'/images/women-shirt.jpg',
+  'Striped Cotton Shirt':'/images/women-shirt-white.jpg',
+  'Denim Work Shirt':'/images/men-denim-shirt.jpg',
+  'Everyday Crew Tee':'/images/men-tee.jpg',
+  'Heavy Cotton Pocket Tee':'/images/men-tee-olive.jpg',
+  'Boxy Graphic Tee':'/images/women-tee-pink.jpg',
+  'Ribbed Fitted Tee':'/images/women-tee-maroon.jpg',
+  'Henley Tee':'/images/men-tee-charcoal.jpg',
+  'Slim Fit Jeans':'/images/men-jeans.jpg',
+  'Straight Leg Jeans':'/images/men-jeans-grey.jpg',
+  'High-Rise Mom Jeans':'/images/women-jeans.jpg',
+  'Wide Leg Jeans':'/images/women-jeans-beige.jpg',
+  'Skinny Stretch Jeans':'/images/women-jeans-black.jpg',
+  'Wrap Midi Dress':'/images/women-dress.jpg',
+  'Tiered Cotton Sundress':'/images/women-dress-ochre.jpg',
+  'Shirt Dress':'/images/women-dress-white.jpg',
+  'Satin Slip Dress':'/images/women-dress-maroon.jpg',
+  'Smocked Maxi Dress':'/images/women-dress-sage.jpg',
+  'A-line Linen Dress':'/images/women-dress-crimson.jpg',
+  'Chikankari Kurta':'/images/women-kurta-ivory.jpg',
+  'Straight Cotton Kurta':'/images/men-kurta-navy.jpg',
+  'Anarkali Kurta':'/images/women-kurta-emerald.jpg',
+  'Printed Short Kurti':'/images/women-kurta-rose.jpg',
+  'Nehru Collar Kurta':'/images/men-kurta-sand.jpg'
+};
 if(!db.prepare('SELECT COUNT(*) n FROM products').get().n){
   ensureAdmin();
   const L=`Linen Camp Shirt|Men|Shirts|1499|Linen|Blue,White,Beige
@@ -94,7 +125,10 @@ Printed Short Kurti|Women|Kurtas|999|Rayon|Yellow,Blue,Pink
 Nehru Collar Kurta|Men|Kurtas|1599|Linen blend|Beige,Blue,Black`;
   for(const l of L.split('\n')){const[n,g,c,p,f,cs]=l.split('|'),stock={};
     for(const col of cs.split(',')){stock[col]={};for(const s of SIZES)stock[col][s]=Math.random()<.1?0:2+Math.floor(Math.random()*10)}
-    saveProduct(null,{name:n,gender:g,category:c,price:p,fabric:f,stock})}
+    saveProduct(null,{name:n,gender:g,category:c,price:p,fabric:f,image:PROD_IMGS[n],stock})}
+}else{
+  const updImg=db.prepare("UPDATE products SET image=? WHERE name=? AND image LIKE '/img?%'");
+  for(const[n,im]of Object.entries(PROD_IMGS))updImg.run(im,n);
 }
 function hydrate(ps){const st=db.prepare('SELECT size,colour,qty FROM stock WHERE product_id=? ORDER BY rowid');
   const revStats=new Map(reviewsDb.prepare('SELECT product_id,COUNT(*) review_count,ROUND(AVG(rating),1) review_avg FROM reviews GROUP BY product_id').all().map(r=>[r.product_id,r]));
@@ -107,6 +141,7 @@ function productReviewsPayload(pid){
   return {avg:list.length?Math.round((sum/list.length)*10)/10:0,count:list.length,breakdown,reviews:list};
 }
 const app=express();app.use(express.json());app.use(express.static(path.join(__dirname,'public')));
+app.get('/account',(q,r)=>r.sendFile(path.join(__dirname,'public','account.html')));
 const wrap=f=>(q,r)=>{try{f(q,r)}catch(e){r.status(400).json({error:e.message})}};
 const auth=(q,r,n)=>{const u=db.prepare('SELECT u.id,u.email,u.name,u.is_admin FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=?').get((q.headers.authorization||'').slice(7));
   if(!u)return r.status(401).json({error:'Please log in'});q.user=u;n()};
@@ -138,6 +173,29 @@ app.post('/api/admin/login',wrap((q,r)=>{
   r.json({token:session(u.id),user:pub(u)})}));
 app.post('/api/logout',auth,(q,r)=>{db.prepare('DELETE FROM sessions WHERE token=?').run(q.headers.authorization.slice(7));r.json({})});
 app.get('/api/me',auth,(q,r)=>r.json(q.user));
+app.get('/api/account',auth,wrap((q,r)=>{
+  const user=db.prepare('SELECT id,email,name,is_admin,created,phone,address FROM users WHERE id=?').get(q.user.id);
+  const custOrders=user.is_admin?[]:orders('WHERE o.user_id=?')(user.id);
+  const cart_count=user.is_admin?0:cartRows(user.id).reduce((t,i)=>t+i.qty,0);
+  const wishlist_count=user.is_admin?0:wishlistDb.prepare('SELECT COUNT(*) n FROM wishlist WHERE user_id=?').get(user.id).n;
+  const reviews=user.is_admin?[]:reviewsDb.prepare('SELECT id,product_id,product_name,rating,comment,updated FROM reviews WHERE user_id=? ORDER BY updated DESC,id DESC').all(user.id);
+  r.json({
+    user,
+    orders:custOrders,
+    cart_count,
+    wishlist_count,
+    reviews
+  });
+}));
+app.put('/api/account',auth,wrap((q,r)=>{
+  const name=String(q.body.name||'').trim();
+  if(!name)throw new Error('Name cannot be empty');
+  const phone=String(q.body.phone||'').trim().slice(0,30);
+  const address=String(q.body.address||'').trim().slice(0,300);
+  db.prepare('UPDATE users SET name=?,phone=?,address=? WHERE id=?').run(name,phone,address,q.user.id);
+  const user=db.prepare('SELECT id,email,name,is_admin,created,phone,address FROM users WHERE id=?').get(q.user.id);
+  r.json({user});
+}));
 
 app.get('/api/products',wrap((q,r)=>{const{gender,category,size,colour,min,max,q:s}=q.query;let sql='SELECT * FROM products p WHERE 1=1';const a=[];
   if(gender){sql+=' AND gender=?';a.push(gender)}if(category){sql+=' AND category=?';a.push(category)}
@@ -244,7 +302,7 @@ app.get('/api/admin/items',admin,wrap((q,r)=>{
   r.json(items);
 }));
 app.get('/api/admin/customers',admin,wrap((q,r)=>{
-  const users=db.prepare('SELECT id,email,name,created FROM users WHERE is_admin=0 ORDER BY id DESC').all();
+  const users=db.prepare('SELECT id,email,name,created,phone,address FROM users WHERE is_admin=0 ORDER BY id DESC').all();
   const revCounts=new Map(reviewsDb.prepare('SELECT user_id,COUNT(*) n FROM reviews GROUP BY user_id').all().map(x=>[x.user_id,x.n]));
   const prodMap=new Map(db.prepare('SELECT id,name,price FROM products').all().map(p=>[p.id,p]));
   const customers=users.map(u=>{

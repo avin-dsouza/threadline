@@ -1,0 +1,157 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Your Account · ThreadLine</title>
+<style>
+:root{--ink:#111110;--bg:#fcfcfa;--card:#ffffff;--soft:#f3f2ee;--line:#e4e2dc;--mut:#6e6d68;--red:#c9332b;--r:4px;--head:Futura,"Century Gothic","Avenir Next","Trebuchet MS",sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3,.logo{font-family:var(--head);margin:0;letter-spacing:-.03em;line-height:1.05}a{color:inherit}button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.bar{background:var(--ink);color:#f7f6f2;text-align:center;font-size:11px;letter-spacing:.12em;text-transform:uppercase;padding:8px 16px}
+header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:16px 36px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fcfcfaf2;backdrop-filter:blur(10px);z-index:5;gap:12px}
+.hleft{display:flex;gap:18px;align-items:center}.hleft a{text-decoration:none;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);padding:4px 0;border-bottom:2px solid transparent}.hleft a:hover{color:var(--ink);border-color:var(--ink)}
+.logo{font-size:24px;font-weight:700;text-decoration:none;letter-spacing:.04em;text-transform:uppercase;justify-self:center}.logo b{color:var(--red)}
+nav{display:flex;gap:20px;align-items:center;justify-self:end}nav a{text-decoration:none;font-size:14px;padding:4px 0;border-bottom:2px solid transparent;display:inline-flex;align-items:center;gap:6px}nav a:hover,nav a.on{border-color:var(--ink)}
+.pill{background:var(--ink);color:#fff;border-radius:99px;padding:1px 8px;font-size:11px;font-weight:600}.pill.soft{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+main{max-width:1040px;margin:0 auto;padding:40px 36px 72px}@media(max-width:760px){main,header{padding-left:16px;padding-right:16px}header{grid-template-columns:auto 1fr}.hleft{display:none}.logo{justify-self:start;font-size:20px}nav{gap:12px;font-size:13px}}
+.eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--mut);margin-bottom:4px;display:block}
+h1{font-size:40px;margin-bottom:18px}
+.toolbar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:22px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:0 0 24px}.kpi{background:var(--soft);padding:16px;border-radius:var(--r)}.lab{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.06em}.kpi .v{font:700 24px var(--head);margin-top:4px}
+.acc-grid{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.25fr);gap:32px;align-items:start}@media(max-width:820px){.acc-grid{grid-template-columns:1fr}}
+.box{background:var(--soft);padding:24px;border-radius:var(--r);margin-bottom:18px}.card-box{background:var(--card);border:1px solid var(--line);padding:24px;border-radius:var(--r);margin-bottom:18px}
+.f{display:grid;gap:12px}.mut{color:var(--mut)}
+input,textarea{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);background:#fff;width:100%}textarea{min-height:84px;resize:vertical}
+.btn{background:var(--ink);color:#fff;border:0;padding:12px 20px;font-weight:600;cursor:pointer;border-radius:var(--r);display:inline-block;text-decoration:none;text-align:center}.btn:hover{background:#2d2d2a}.btn.red{background:var(--red)}.btn.red:hover{background:#ad2820}.btn.outline{background:#fff;color:var(--ink);border:1px solid var(--ink)}.btn.outline:hover{background:var(--soft)}.btn.sm,.chip.sm{padding:7px 14px;font-size:13px}
+.chip{border:1px solid var(--line);background:#fff;padding:7px 14px;cursor:pointer;border-radius:99px;text-decoration:none;display:inline-block}.chip:hover{border-color:var(--ink)}
+.badge{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--ink);color:#fff}
+.ord{border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:14px;background:var(--card)}.ord .h{display:flex;justify-content:space-between;margin-bottom:6px}
+.rev-card{border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:12px;background:var(--card)}.rev-card .h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.stars{color:#d48806;letter-spacing:1px}.stars .off{color:#d0d0ca}
+footer{border-top:1px solid var(--line);padding:32px;color:var(--mut);font-size:13px;text-align:center;background:#fff}
+#toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,90px);background:var(--ink);color:#fff;padding:12px 20px;border-radius:var(--r);transition:transform .25s;z-index:9}#toast.on{transform:translate(-50%,0)}#toast.bad{background:var(--red)}
+</style></head><body>
+<div class="bar">Complimentary test delivery on all orders · Modern everyday essentials · Simulated checkout</div>
+<header>
+  <div class="hleft">
+    <a href="/#/">Collection</a>
+    <a href="/#/">Women</a>
+    <a href="/#/">Men</a>
+  </div>
+  <a class="logo" href="/#/">Thread<b>.</b>Line</a>
+  <nav id="nav"></nav>
+</header>
+<main id="app"></main>
+<footer>ThreadLine Studio · Tailored shirts, tees, denim, dresses &amp; kurtas in XS–XXL · <a href="/#/admin-login">Admin Portal</a></footer>
+<div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr=n=>'₹'+Number(n).toLocaleString('en-IN');
+const stars=n=>`<span class="stars">${'★'.repeat(Math.round(n))}<span class="off">${'★'.repeat(5-Math.round(n))}</span></span>`;
+function toast(m,bad){const t=$('#toast');t.textContent=m;t.className='on'+(bad?' bad':'');clearTimeout(toast.t);toast.t=setTimeout(()=>t.className='',2800)}
+async function api(p,o={}){const t=localStorage.t,r=await fetch('/api'+p,{method:o.method||'GET',headers:{'Content-Type':'application/json',...(t&&{Authorization:'Bearer '+t})},body:o.body&&JSON.stringify(o.body)});
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Something went wrong');return d}
+const ordHtml=o=>`<div class="ord"><div class="h"><b>Order #${o.id}</b><b>${inr(o.total)}</b></div><div class="mut">${esc(o.created)} UTC</div>${o.items.map(i=>`<div>${i.qty} × ${esc(i.name)} <span class="mut">(${esc(i.size)}, ${esc(i.colour)}) — ${inr(i.price*i.qty)}</span></div>`).join('')}</div>`;
+
+async function load(){
+  if(!localStorage.t){renderGuest('in');return}
+  try{
+    const d=await api('/account');
+    renderAccount(d);
+  }catch{
+    localStorage.removeItem('t');
+    renderGuest('in');
+  }
+}
+
+function renderGuest(mode){
+  $('#nav').innerHTML=`<a class="on" href="/account.html">Account</a>`;
+  $('#app').innerHTML=`<div style="max-width:440px;margin:0 auto">
+    <span class="eyebrow">ThreadLine Membership</span>
+    <h1>${mode==='in'?'Sign in to your account':'Create your account'}</h1>
+    <div class="card-box">
+      <div class="f">
+        ${mode==='up'?'<label>Full name<input id="n" placeholder="Your name"></label>':''}
+        <label>Email address<input id="e" type="email" placeholder="you@example.com"></label>
+        <label>Password<input id="p" type="password" placeholder="6+ characters" onkeydown="event.key==='Enter'&&auth('${mode}')"></label>
+        <button class="btn" onclick="auth('${mode}')">${mode==='in'?'Sign in':'Create account'}</button>
+        <a href="#" onclick="renderGuest('${mode==='in'?'up':'in'}');return false">${mode==='in'?'New to ThreadLine? Create an account':'Already have an account? Sign in'}</a>
+      </div>
+    </div>
+    <p class="mut">Store administrator? <a href="/#/admin-login">Sign in to Admin Portal →</a></p>
+  </div>`;
+}
+
+async function auth(m){
+  try{
+    const r=await api(m==='in'?'/login':'/signup',{method:'POST',body:{email:$('#e').value,password:$('#p').value,name:$('#n')?.value}});
+    localStorage.t=r.token;
+    if(r.user.is_admin){location.href='/#/admin';return}
+    toast('Welcome back, '+r.user.name);
+    load();
+  }catch(e){toast(e.message,1)}
+}
+
+function renderAccount(d){
+  const u=d.user;
+  $('#nav').innerHTML=u.is_admin
+    ?`<a href="/#/">Shop</a><a href="/#/admin">Admin</a><span class="badge">Admin</span><a class="on" href="/account.html">Account</a>`
+    :`<a href="/#/">Shop</a><a href="/#/bag">Bag<span class="pill">${d.cart_count}</span>${d.wishlist_count?`<span class="pill soft">♥ ${d.wishlist_count}</span>`:''}</a><a class="on" href="/account.html">Account</a>`;
+
+  $('#app').innerHTML=`
+    <div class="toolbar">
+      <div>
+        <span class="eyebrow">${u.is_admin?'Administrator Profile':'Customer Account'}</span>
+        <h1 style="margin:0">Hello, ${esc(u.name)}</h1>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        ${u.is_admin?'<a class="btn sm" href="/#/admin">Open Admin Dashboard</a>':'<a class="chip sm" href="/#/bag">Open Bag &amp; Wishlist</a>'}
+        <button class="btn sm outline" onclick="logout()">Log out</button>
+      </div>
+    </div>
+    <div class="acc-grid">
+      <div class="card-box">
+        <h2 style="margin-bottom:14px">Customer Details</h2>
+        <div class="mut" style="font-size:13px;margin-bottom:14px">Account #${u.id} · ${esc(u.email)}<br>Member since ${esc(u.created||'—')} UTC</div>
+        <div class="f">
+          <label>Full name<input id="aname" value="${esc(u.name)}"></label>
+          <label>Email address<input value="${esc(u.email)}" disabled style="background:var(--soft);color:var(--mut)"></label>
+          <label>Phone number<input id="aphone" placeholder="+91 98765 43210" value="${esc(u.phone||'')}"></label>
+          <label>Delivery address<textarea id="aaddr" placeholder="Street, city, PIN code">${esc(u.address||'')}</textarea></label>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px">
+            <button class="btn sm" onclick="saveAccount()">Save details</button>
+            <button class="btn sm red" onclick="logout()">Log out</button>
+          </div>
+        </div>
+      </div>
+      <div>
+        ${u.is_admin?`<div class="card-box">
+          <h2 style="margin-bottom:8px">Store Administration</h2>
+          <p class="mut" style="margin:0 0 14px">You are signed in with the separate administrator account. Manage inventory, item data, customer data, orders, reviews.db, and wishlist.db from the Admin Console.</p>
+          <a class="btn sm" href="/#/admin">Go to Admin Console →</a>
+        </div>`
+        :`<h2 style="margin-bottom:12px">Order History (${d.orders.length})</h2>
+        ${d.orders.length?d.orders.map(ordHtml).join(''):'<div class="box"><p style="margin:0 0 10px">No orders placed yet.</p><a class="btn sm" href="/#/">Start shopping</a></div>'}
+        <h2 style="margin:26px 0 12px">Your Product Reviews (${d.reviews.length})</h2>
+        ${d.reviews.length?d.reviews.map(r=>`<div class="rev-card">
+          <div class="h"><a href="/#/p/${r.product_id}" style="text-decoration:none"><b>${esc(r.product_name||'Product #'+r.product_id)}</b></a><span>${stars(r.rating)} <span class="mut">(${r.rating}/5)</span></span></div>
+          ${r.comment?`<p style="margin:4px 0 0">${esc(r.comment)}</p>`:'<p class="mut" style="margin:4px 0 0;font-size:13px">Rated without comment.</p>'}
+          <div class="mut" style="font-size:12px;margin-top:6px">Updated ${esc(r.updated)} UTC</div>
+        </div>`).join(''):'<p class="mut">You have not rated any products yet.</p>'}`}
+      </div>
+    </div>`;
+}
+
+async function saveAccount(){
+  try{
+    await api('/account',{method:'PUT',body:{name:$('#aname').value,phone:$('#aphone').value,address:$('#aaddr').value}});
+    toast('Account details updated');
+    load();
+  }catch(e){toast(e.message,1)}
+}
+
+async function logout(){
+  try{await api('/logout',{method:'POST'})}catch{}
+  localStorage.removeItem('t');
+  location.href='/#/';
+}
+
+load();
+</script></body></html>
